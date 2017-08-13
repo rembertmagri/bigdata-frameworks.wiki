@@ -5,10 +5,11 @@
 
 ## Step 0-0) Data Acquisition and Preparation
 Every Machine should have at least 100GB HD
-    wget -w 2 -m http://www.gutenberg-tar.com/gutenberg_txt.7z
-    sudo apt-get install p7zip-full
-    7za x gutenberg_txt.7z
-    tar -xvf gutenberg_txt.tar
+
+     wget -w 2 -m http://www.gutenberg-tar.com/gutenberg_txt.7z
+     sudo apt-get install p7zip-full
+     7za x gutenberg_txt.7z
+     tar -xvf gutenberg_txt.tar
 
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image001.png?raw=true)
 

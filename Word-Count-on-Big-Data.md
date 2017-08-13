@@ -1,4 +1,3 @@
-# Word Count on Big Data
 
 ## Purpose
 > To run a word count program on Big Data (Gutenberg Project Files: https://www.gutenberg.org/) using Hadoop and Spark to compare the performance between the two frameworks
@@ -248,35 +247,192 @@
 
 ## Step 0-3) Spark configuration
 
+> On ubuntu-server, ubuntu-slave1, ubuntu-slave2 and ubuntu-slave3:
+
+    sudo apt-get install scala
+    wget https://d3kbcqa49mib13.cloudfront.net/spark-2.2.0-bin-hadoop2.7.tgz
+    tar -xvzf spark-2.2.0-bin-hadoop2.7.tgz
+    mv /home/ubuntu/spark-2.2.0-bin-hadoop2.7 /usr/local/spark
+    vi ~/.bashrc
+
+    …
+    #SPARK VARIABLES START
+    export YARN_CONF_DIR=$HADOOP_INSTALL/etc/hadoop
+    export SPARK_HOME=/usr/local//spark
+    export PATH=$SPARK_HOME/bin:$PATH
+    #SPARK VARIABLES END
+
+    cp /usr/local/spark/conf/spark-env.sh.template /usr/local/spark/conf/spark-env.sh
+    vi /usr/local/spark/conf/spark-env.sh
+
+    export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+    export SPARK_PUBLIC_DNS="10.0.0.4" #or 5, 6, 7
+    export SPARK_WORKER_CORES=6
+
+> On ubuntu-server only:
+
+    vi /usr/local/spark/conf/slaves
+
+    10.0.0.5
+    10.0.0.6
+    10.0.0.7
+
+> Testing Spark cluster configuration:
+
+> On ubuntu-master only:
+
+    $SPARK_HOME/sbin/start-all.sh
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image012.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image013.png?raw=true)
+
+> Testing Spark running on Spark standalone cluster:
+
+> On ubuntu-master only:
+
+    spark-submit --master spark://10.0.0.4:7077 --deploy-mode cluster --class org.apache.spark.examples.JavaSparkPi /usr/local/spark/examples/jars/spark-examples_2.11-2.2.0.jar 100
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image014.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image015.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image016.png?raw=true)
+
+    $SPARK_HOME/sbin/stop-all.sh
+
+> Testing Spark running on YARN:
+
+> On ubuntu-master only:
+
+    spark-submit --master yarn --deploy-mode cluster --class org.apache.spark.examples.JavaSparkPi /usr/local/spark/examples/jars/spark-examples_2.11-2.2.0.jar 100
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image017.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image018.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image019.png?raw=true)
+
+## Step 0-4) Load files into HDFS
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image020.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image021.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image022.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image023.png?raw=true)
+
+## Step 1-1) MapReduce program implementation
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image024.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image025.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image026.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image027.png?raw=true)
+
+    <dependency>
+      <groupId>org.apache.hadoop</groupId>
+      <artifactId>hadoop-core</artifactId>
+      <version>0.20.2</version>
+    </dependency>
+
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image028.png?raw=true)
+
+    <repositories>
+      <repository>
+        <id>cloudera</id>
+        <url>https://repository.cloudera.com/artifactory/cloudera-repos/</url>
+      </repository>
+    </repositories>
+    <build>
+  	<plugins>
+  		<plugin>
+  			<groupId>org.apache.maven.plugins</groupId>
+  			<artifactId>maven-shade-plugin</artifactId>
+  		</plugin>
+  	</plugins>
+    </build>
+
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image029.png?raw=true)
+
+    package ca.lambton.bigdata.hadoop.wordcount2;
+
+    import java.io.IOException;
+    import org.apache.hadoop.conf.Configuration;
+    import org.apache.hadoop.fs.Path;
+    import org.apache.hadoop.io.IntWritable;
+    import org.apache.hadoop.io.LongWritable;
+    import org.apache.hadoop.io.Text;
+    import org.apache.hadoop.mapreduce.Job;
+    import org.apache.hadoop.mapreduce.Mapper;
+    import org.apache.hadoop.mapreduce.Reducer;
+    import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+    import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+
+    public class WordCount {
+	
+	public static void main(String [] args) throws Exception {
+
+		Configuration c=new Configuration();
+		Job j=new Job(c,"wordcount");
+		j.setJarByClass(WordCount.class);
+		j.setMapperClass(MapForWordCount.class);
+		j.setReducerClass(ReduceForWordCount.class);
+		j.setOutputKeyClass(Text.class);
+		j.setOutputValueClass(IntWritable.class);
+		FileInputFormat.addInputPath(j, new Path(args[0]));
+		FileOutputFormat.setOutputPath(j, new Path(args[1]));
+		System.exit(j.waitForCompletion(true)?0:1);
+	}
+
+	public static class MapForWordCount extends Mapper<LongWritable, Text, Text, IntWritable>{
+
+		public void map(LongWritable key, Text value, Context con) throws IOException, InterruptedException {
+
+			String line = value.toString();
+			String[] words=line.split(" ");
+			for(String word: words ) {
+				Text outputKey = new Text(word.toUpperCase().trim());
+				IntWritable outputValue = new IntWritable(1);
+				con.write(outputKey, outputValue);
+			}
+
+		}
+
+	}
+
+	public static class ReduceForWordCount extends Reducer<Text, IntWritable, Text, IntWritable> {
+
+		public void reduce(Text word, Iterable<IntWritable> values, Context con) throws IOException, InterruptedException {
+
+			int sum = 0;
+			for(IntWritable value : values) {
+				sum += value.get();
+			}
+			con.write(word, new IntWritable(sum));
+		}
+
+	}
+
+    }
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image030.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image031.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image032.png?raw=true)
+
+## Step 1-2) MapReduce program execution
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image033.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image034.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image035.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image036.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image037.png?raw=true)
+
+> Low CPU, memory and disk used on master during the job execution:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image038.png?raw=true)
+
+> High CPU, memory and disk used on the slaves during the job execution:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image039.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image040.png?raw=true)
+
+> Job concluded after 5 hours and 30 minutes:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image041.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image042.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image043.png?raw=true)
@@ -287,6 +443,11 @@
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image048.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image049.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image050.png?raw=true)
+
+## Step 2-1) Spark program implementation
+
+> Eclipse configuration:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image051.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image052.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image053.png?raw=true)
@@ -296,28 +457,89 @@
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image057.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image058.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image059.png?raw=true)
+
+> https://github.com/spark-in-action/scala-archetype-sparkinaction/raw/master/archetype-catalog.xml
+
+> Create the project:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image060.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image061.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image062.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image063.png?raw=true)
+
+    package ca.lambton.spark.training.wordcountspark
+
+
+    import org.apache.spark.SparkContext
+    import org.apache.spark.SparkContext._
+    import org.apache.spark.SparkConf
+
+    object App {
+      def main(args: Array[String]) {
+        // create Spark context with Spark configuration
+        val sc = new SparkContext(new SparkConf().setAppName("Spark Count"))
+
+        // get threshold
+        val threshold = 1000
+
+        // read in text file and split each document into words
+        val tokenized = sc.textFile(args(0)).flatMap(_.split(" "))
+
+        // count the occurrence of each word
+        val wordCounts = tokenized.map((_, 1)).reduceByKey(_ + _)
+
+        // filter out words with fewer than threshold occurrences
+        val filtered = wordCounts.filter(_._2 >= threshold)
+
+        filtered.saveAsTextFile(args(1))
+      }
+    }
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image064.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image065.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image066.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image067.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image068.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image069.png?raw=true)
+
+# Step 2-1) Spark program execution
+
+> Running Spark on YARN cluster:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image070.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image071.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image072.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image073.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image074.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image075.png?raw=true)
+
+> Job concluded after 18 minutes:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image076.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image077.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image078.png?raw=true)
+
+> Running Spark Standalone cluster mode:
+
+> Copy the jar to all nodes:
+
+    scp /home/hadoop/wordcountspark.jar  10.0.0.5:~/
+    scp /home/hadoop/wordcountspark.jar  10.0.0.6:~/
+    scp /home/hadoop/wordcountspark.jar  10.0.0.7:~/
+
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image079.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image080.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image081.png?raw=true)
+
+> Job concluded after 22 minutes:
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image082.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image083.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image084.png?raw=true)
+
+## Step 3) Compare results
+
+* MapReduce executions time: 5 hours 30 minutes
+* Spark on YARN execution time: 18 minutes
+* Spark Standalone cluster execution time: 22 minutes

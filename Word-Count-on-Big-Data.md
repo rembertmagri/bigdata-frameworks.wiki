@@ -31,11 +31,223 @@
 
 ## Step 0-1) Cluster creation
 
+> A cluster with 4 machines was created on Azure. 1 of them, ubuntu-server (IP:10.0.0.4), would be the master, another, ubuntu-slave1 (IP:10.0.0.5), would be the secondary node and one of the slaves and the remaining, ubuntu-slave2 (IP:10.0.0.6) and ubuntu-slave3 (IP:10.0.0.7), would be the other slaves.
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image007.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image008.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image009.png?raw=true)
+
+## Step 0-2) Hadoop installation and configuration
+
+> On ubuntu-server, ubuntu-slave1, ubuntu-slave2 and ubuntu-slave3:
+
+    sudo apt-get update
+    sudo apt-get install default-jdk
+    java -version
+    sudo apt-get install ssh
+    sudo ufw disable
+    readlink -f /usr/bin/java | sed "s:bin/java::"
+
+> Add Hadoop user:
+
+    sudo addgroup hadoop
+    sudo adduser --ingroup hadoop hadoop
+    sudo adduser hadoop sudo
+    su - hadoop
+
+    ssh-keygen -t rsa -P ""
+    cat $HOME/.ssh/id_rsa.pub >> $HOME/.ssh/authorized_keys
+    vi ~/.bashrc
+
+    ...
+    #HADOOP VARIABLES START
+    export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+    export HADOOP_INSTALL=/usr/local/hadoop
+    export PATH=$PATH:$HADOOP_INSTALL/bin
+    export PATH=$PATH:$HADOOP_INSTALL/sbin
+    export HADOOP_MAPRED_HOME=$HADOOP_INSTALL
+    export HADOOP_COMMON_HOME=$HADOOP_INSTALL
+    export HADOOP_HDFS_HOME=$HADOOP_INSTALL
+    export YARN_HOME=$HADOOP_INSTALL
+    export HADOOP_COMMON_LIB_NATIVE_DIR=$HADOOP_INSTALL/lib/native
+    export HADOOP_OPTS="-Djava.library.path=$HADOOP_INSTALL/lib"
+    #HADOOP VARIABLES END
+
+    source ~/.bashrc
+    ssh-copy-id 10.0.0.4
+    ssh-copy-id 10.0.0.5
+    ssh-copy-id 10.0.0.6
+    ssh-copy-id 10.0.0.7
+
+> On ubuntu-server only:
+
+> Download and configure Hadoop
+
+    wget http://apache.mirrors.tds.net/hadoop/common/hadoop-2.8.1/hadoop-2.8.1.tar.gz
+    tar -xzvf hadoop-2.8.1.tar.gz
+    vi hadoop-2.8.1/etc/hadoop/hadoop-env.sh
+
+    …
+    export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+    …
+
+    cd /home/hadoop/hadoop-2.8.1/
+    sudo mkdir /usr/local/hadoop
+    sudo mv * /usr/local/hadoop
+    sudo rm -r hadoop-2.8.1
+
+    vi /usr/local/hadoop/etc/hadoop/core-site.xml
+
+    <configuration>
+        <property>
+                <name>fs.defaultFS</name>
+                <value>hdfs://10.0.0.4:9000</value>
+        </property>
+        <property>
+                <name>hadoop.proxyuser.hadoop.hosts</name>
+                <value>*</value>
+        </property>
+        <property>
+                <name>hadoop.proxyuser.hadoop.groups</name>
+                <value>*</value>
+        </property>
+    </configuration>
+
+    vi /usr/local/hadoop/etc/hadoop/hdfs-site.xml
+
+    <configuration>
+        <property>
+                <name>dfs.namenode.http-address</name>
+                <value>10.0.0.4:50070</value>
+                <description> fetch NameNode images and edits </description>
+        </property>
+        <property>
+                <name>dfs.namenode.secondary.http-address</name>
+                <value>10.0.0.5:50090</value>
+                <description> fetch SecondNameNode fsimage </description>
+        </property>
+        <property>
+                <name>dfs.replication</name>
+                <value>2</value>
+        </property>
+        <property>
+                <name>dfs.namenode.name.dir</name>
+                <value>file:/home/hadoop/work/hadoopdata/dfs/name</value>
+        </property>
+        <property>
+                <name>dfs.datanode.data.dir</name>
+                <value>file:/home/hadoop/work/hadoopdata/dfs/data</value>
+        </property>
+        <property>
+                <name>dfs.namenode.checkpoint.dir</name>
+                <value>file:/home/hadoop/work/hadoopdata/dfs/namesecondary</value>
+        </property>
+        <property>
+                <name>dfs.webhdfs.enabled</name>
+                <value>true</value>
+        </property>
+        <property>
+                <name>dfs.stream-buffer-size</name>
+                <value>131072</value>
+                <description> buffer </description>
+        </property>
+        <property>
+                <name>dfs.namenode.checkpoint.period</name>
+                <value>3600</value>
+                <description> duration </description>
+        </property>
+    </configuration>
+
+    mkdir work
+    vi /usr/local/hadoop/etc/hadoop/mapred-env.sh
+
+    export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+
+    vi /usr/local/hadoop/etc/hadoop/mapred-site.xml.template
+
+    <configuration>
+        <property>
+                <name>mapreduce.framework.name</name>
+                <value>yarn</value>
+        </property>
+        <property>
+                <name>mapreduce.jobtracker.address</name>
+                <value>hdfs://trucy:9001</value>
+        </property>
+        <property>
+                <name>mapreduce.jobhistory.address</name>
+                <value>10.0.0.4:10020</value>
+                <description>MapReduce JobHistory Server host:port, default port is 10020.</description>
+        </property>
+        <property>
+                <name>mapreduce.jobhistory.webapp.address</name>
+                <value>10.0.0.4:19888</value>
+                <description>MapReduce JobHistory Server Web UI host:port, default port is 19888.</description>
+        </property>
+    </configuration>
+
+    cp /usr/local/hadoop/etc/hadoop/mapred-site.xml.template /usr/local/hadoop/etc/hadoop/mapred-site.xml
+    vi /usr/local/hadoop/etc/hadoop/yarn-site.xml
+
+    <configuration>
+        <property>
+                <name>yarn.resourcemanager.hostname</name>
+                <value>10.0.0.4</value>
+        </property>
+        <property>
+                <name>yarn.nodemanager.aux-services</name>
+                <value>mapreduce_shuffle</value>
+        </property>
+        <property>
+                <name>yarn.nodemanager.aux-services.mapreduce_shuffle.class</name>
+                <value>org.apache.hadoop.mapred.ShuffleHandler</value>
+        </property>
+        <property>
+                <name>yarn.resourcemanager.address</name>
+                <value>10.0.0.4:8032</value>
+        </property>
+        <property>
+                <name>yarn.resourcemanager.scheduler.address</name>
+                <value>10.0.0.4:8030</value>
+        </property>
+        <property>
+                <name>yarn.resourcemanager.resource-tracker.address</name>
+                <value>10.0.0.4:8031</value>
+        </property>
+        <property>
+                <name>yarn.resourcemanager.admin.address</name>
+                <value>10.0.0.4:8033</value>
+        </property>
+        <property>
+                <name>yarn.resourcemanager.webapp.address</name>
+                <value>10.0.0.4:8088</value>
+        </property>
+    </configuration>
+
+    vi /usr/local/hadoop/etc/hadoop/slaves
+
+    10.0.0.5
+    10.0.0.6
+    10.0.0.7
+
+    vi /usr/local/hadoop/etc/hadoop/masters
+
+    10.0.0.5
+
+    sudo scp -r /usr/local/hadoop 10.0.0.5:/usr/local
+    sudo scp -r /usr/local/hadoop 10.0.0.6:/usr/local
+    sudo scp -r /usr/local/hadoop 10.0.0.7:/usr/local
+
+    hdfs namenode -format
+    start-dfs.sh
+    start-yarn.sh
+
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image010.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image011.png?raw=true)
+
+## Step 0-3) Spark configuration
+
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image012.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image013.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image014.png?raw=true)

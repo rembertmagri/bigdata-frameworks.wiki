@@ -540,6 +540,6 @@
 
 ## Step 3) Compare results
 
-* MapReduce executions time: 5 hours 30 minutes
+* MapReduce execution time: 5 hours 30 minutes
 * Spark on YARN execution time: 18 minutes
 * Spark Standalone cluster execution time: 22 minutes

@@ -4,7 +4,7 @@
 > To run a word count program on Big Data (Gutenberg Project Files: https://www.gutenberg.org/) using Hadoop and Spark to compare the performance between the two frameworks
 
 ## Step 0-0) Data Acquisition and Preparation
-> Every Machine should have at least 100GB HD
+Every Machine should have at least 100GB HD
     wget -w 2 -m http://www.gutenberg-tar.com/gutenberg_txt.7z
     sudo apt-get install p7zip-full
     7za x gutenberg_txt.7z
@@ -12,7 +12,7 @@
 
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image001.png?raw=true)
 
-> Gutenberg repository (total uncompressed size of all files is about 35GB) consists of several text files (books), each one with some Mbytes. This kind of scenario is not ideal when using HDFS; it would be better to have a small number of larger files. Because of that, the files on each extracted directory were concatenated together using the following command:
+Gutenberg repository (total uncompressed size of all files is about 35GB) consists of several text files (books), each one with some Mbytes. This kind of scenario is not ideal when using HDFS; it would be better to have a small number of larger files. Because of that, the files on each extracted directory were concatenated together using the following command:
     find 1/ -type f -exec cat {} \; > 1_cat.txt
     find 2/ -type f -exec cat {} \; > 2_cat.txt
     find 3/ -type f -exec cat {} \; > 3_cat.txt
@@ -22,7 +22,7 @@
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image003.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image004.png?raw=true)
 
-> Additionally, the smaller files (<100MB) were concatenated together to improve performance.
+Additionally, the smaller files (<100MB) were concatenated together to improve performance.
 
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image005.png?raw=true)
 ![](https://github.com/rembertmagri/bigdata-frameworks/blob/master/images/image006.png?raw=true)
